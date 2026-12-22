@@ -341,7 +341,7 @@ def jsonl_generate(
 
     output_json_path = os.path.join(folder_path, "text_compare.jsonl")
 
-    with open(output_json_path, "w") as f_out:
+    with open(output_json_path, "w", encoding="utf-8") as f_out:
         for item in tqdm.tqdm(item_list):
             try:
                 uttid = item["uttid"]
@@ -387,9 +387,7 @@ def jsonl_generate(
                     device=DEVICE,
                     use_phoneme=use_phoneme,
                 )
-                f_out.write(
-                    json.dumps(text_tn_dict, ensure_ascii=False, indent=2) + "\n"
-                )
+                f_out.write(json.dumps(text_tn_dict, ensure_ascii=False) + "\n")
                 f_out.flush()
                 # Save Wave and Tokens
                 os.makedirs(os.path.dirname(wav_save_path), exist_ok=True)
