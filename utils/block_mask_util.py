@@ -14,6 +14,7 @@
 import itertools
 import copy
 import time
+from functools import lru_cache
 
 import torch
 
@@ -29,7 +30,7 @@ def create(block_list, tensor_len):
 
     block_list_accumulate = list(itertools.accumulate(block_list, lambda x, y: x + y))
 
-    zeros = torch.zeros([tensor_len, tensor_len])
+    zeros = torch.zeros([tensor_len, tensor_len], dtype=torch.int32)
 
     for i in range(tensor_len):
         for j in range(len(block_list_accumulate)):
@@ -59,20 +60,21 @@ def create(block_list, tensor_len):
         aim_len_with_accumu = last_size + cur_block_size + delta
         zeros[i, 0:aim_len_with_accumu] = 1
 
-    return zeros.int()
+    return zeros
 
 
-global_cache = {}
+@lru_cache(maxsize=1)
+def _cached_mask(blocks, tensor_len):
+    # Diffusion steps reuse the same mask, but each new prompt can change
+    # the first block. Keep only the most recent shape and pattern.
+    return create(list(blocks), tensor_len)
 
 
 def create_with_cache(block_list, tensor_len):
-    key = ",".join([str(i) for i in block_list])
-    if key not in global_cache:
-        global_cache[key] = create(block_list, 10000)
-    big_tensor = global_cache[key]
-    assert big_tensor.shape[0] > tensor_len
-    result = big_tensor[0:tensor_len, 0:tensor_len].clone()
-    return result
+    assert 0 <= tensor_len < 10000
+    if tensor_len == 0:
+        return torch.empty((0, 0), dtype=torch.int32)
+    return _cached_mask(tuple(block_list), tensor_len).clone()
 
 
 if __name__ == "__main__":
