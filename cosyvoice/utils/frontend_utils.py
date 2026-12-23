@@ -15,6 +15,8 @@
 
 import re
 import unicodedata
+from decimal import Decimal
+
 import emoji
 import pronouncing
 
@@ -290,14 +292,17 @@ def number_to_chinese(number):
     units = ["", "十", "百", "千", "万", "十万", "百万", "千万", "亿", "十亿", "百亿", "千亿"]
     nums = "零一二三四五六七八九"
     if isinstance(number, (float, str)):
-        str_num = str(float(number))
-        if '.' in str_num:
-            int_part, decimal_part = str_num.split('.')
-            if decimal_part.strip('0') == '':
-                return number_to_chinese(int(int_part))
-            chinese_int = number_to_chinese(int(int_part)) if int(int_part) != 0 else '零'
-            chinese_decimal = ''.join(nums[int(d)] for d in decimal_part)
-            return f"{chinese_int}点{chinese_decimal}"
+        # Keep the sign separate from the integer part for values between -1 and 0.
+        value = Decimal(str(number))
+        if not value:
+            return "零"
+        sign = "负" if value.is_signed() else ""
+        whole, _, fraction = format(value.copy_abs(), 'f').partition('.')
+        result = sign + number_to_chinese(int(whole))
+        fraction = fraction.rstrip('0')
+        if fraction:
+            result += "点" + ''.join(nums[int(d)] for d in fraction)
+        return result
     
     if number == 0:
         return "零"
@@ -338,15 +343,13 @@ def number_to_chinese(number):
 
 def tn_scientific_notation(case):
     """Normalize scientific notation to Chinese description."""
-    pattern = re.compile(r'(.*?)(-?\d+(?:\.\d+)?)[*x×](\d+(?:\.\d+)?)\^(-?\d+(?:\.\d+)?)(.*?)$')
-    match = pattern.match(case)
-    if match:
-        prefix, base, multiplier, exponent, suffix = match.groups()
-        description = f"{number_to_chinese(base)}乘{number_to_chinese(multiplier)}的{number_to_chinese(exponent)}次方"
-        result = f"{prefix}{description}{suffix}"
-    else:
-        result = case
-    return result
+    pattern = re.compile(r'(-?\d+(?:\.\d+)?)[*x×](\d+(?:\.\d+)?)\^(-?\d+(?:\.\d+)?)')
+
+    def replace(match):
+        base, multiplier, exponent = (number_to_chinese(v) for v in match.groups())
+        return f"{base}乘{multiplier}的{exponent}次方"
+
+    return pattern.sub(replace, case)
 
 
 def replace_asterisk_with_multiply(text, lang='zh'):
