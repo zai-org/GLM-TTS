@@ -194,20 +194,25 @@ def split_hard(sent_units, max_text_len=40):
     Hard split for very long sentences without punctuation.
     sent_units: list of list; sentences x units_of_a_sentence
     """
+    if max_text_len <= 0:
+        raise ValueError("max_text_len must be positive")
     result = []
     for sent in sent_units:
         assert '' not in map(str.strip, sent) # Ensure no pure space units
-        while count_char(sent) > max_text_len: # Sentence too long, cut it
-            if sent[max_text_len].strip() in list(PUNCTUATION_CHARS): 
-                # If the cut point is a symbol, include the next char to avoid starting next line with punctuation
-                result.append(sent[:max_text_len+1])
-                sent = sent[max_text_len+1:]
-            else:
-                # Direct cut
-                result.append(sent[:max_text_len])
-                sent = sent[max_text_len:]
-        if sent:
-            result.append(sent)
+        chunk = []
+        length = 0
+        for unit in sent:
+            # English words can weigh more than one unit. Keep each word
+            # intact and leave punctuation attached to the preceding chunk.
+            weight = count_char([unit])
+            if chunk and length + weight > max_text_len and unit.strip() not in PUNCTUATION_CHARS:
+                result.append(chunk)
+                chunk = []
+                length = 0
+            chunk.append(unit)
+            length += weight
+        if chunk:
+            result.append(chunk)
     return result
 
 
