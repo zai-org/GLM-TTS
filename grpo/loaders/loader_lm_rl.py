@@ -379,7 +379,7 @@ def get_train_loader(patterns, worker=1, max_token_in_batch=13000,
                     collate_fn=collate_fn,
                     prefetch_factor=None if worker == 0 else prefetch_factor,
                     worker_init_fn=worker_init_fn,
-                    drop_last=True
+                    drop_last=not use_bucket
                     )
 
     return dl
