@@ -17,6 +17,7 @@ import shutil
 import sys
 import os
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from tqdm import tqdm
 
 def check_ffmpeg_availability():
@@ -50,13 +51,14 @@ def change_audio_speed(input_path, output_path, speed_factor):
         '-filter:a', f'atempo={speed_factor}',
         '-vn',                # Disable video (audio only)
         '-loglevel', 'error', # Suppress verbose output
-        str(output_path)
     ]
-    
-    try:
-        subprocess.run(command, check=True)
-    except subprocess.CalledProcessError as e:
-        print(f"[ERROR] Failed to process {input_path.name}: {e}")
+
+    # Keep any earlier export intact until FFmpeg has finished successfully.
+    output_path = Path(output_path)
+    with TemporaryDirectory(dir=output_path.parent) as work:
+        staged = Path(work) / output_path.name
+        subprocess.run([*command, str(staged)], check=True)
+        staged.replace(output_path)
 
 def main():
     parser = argparse.ArgumentParser(description="Batch Audio Speed Control Tool using FFmpeg")
@@ -89,9 +91,6 @@ def main():
         else:
             output_dir = input_path.parent / "processed_audio"
 
-    output_dir.mkdir(parents=True, exist_ok=True)
-    print(f"[INFO] Output directory: {output_dir}")
-
     # 3. Collect Files
     files_to_process = []
     if input_path.is_file():
@@ -100,23 +99,31 @@ def main():
         # Recursively find wav files, or just top level. Adjust glob as needed.
         files_to_process = list(input_path.glob("*.wav"))
     else:
-        print(f"[ERROR] Input path does not exist: {input_path}")
-        return
+        parser.error(f"Input path does not exist: {input_path}")
 
     if not files_to_process:
         print("[WARN] No .wav files found to process.")
         return
 
+    output_dir.mkdir(parents=True, exist_ok=True)
+    print(f"[INFO] Output directory: {output_dir}")
     print(f"[INFO] Processing {len(files_to_process)} files with speed factor {args.speed}...")
 
     # 4. Process Batch
+    failures = 0
     for src_file in tqdm(files_to_process, desc="Converting"):
         # Construct output filename, preserving name but adding suffix
         new_filename = f"{src_file.stem}_speed_{args.speed}{src_file.suffix}"
         dest_file = output_dir / new_filename
         
-        change_audio_speed(src_file, dest_file, args.speed)
+        try:
+            change_audio_speed(src_file, dest_file, args.speed)
+        except (subprocess.CalledProcessError, OSError) as exc:
+            failures += 1
+            print(f"[ERROR] Failed to process {src_file.name}: {exc}", file=sys.stderr)
 
+    if failures:
+        sys.exit(f"[ERROR] Failed to convert {failures} of {len(files_to_process)} files.")
     print("[INFO] Processing complete.")
 
 if __name__ == "__main__":
