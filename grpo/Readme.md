@@ -21,11 +21,15 @@ git clone https://github.com/omine-me/LaughterSegmentation
 Refer to each repository’s README for specific installation and setup instructions, including package requirements and environment configuration.
 
 ## Data Preparation
-You can uncomment the relevant lines in ```jsonl_generate``` function of [glmtts_inference.py](glmtts_inference.py) to save prompt features.
+In [glmtts_inference.py](../glmtts_inference.py), enable the optional prompt feature export in `jsonl_generate`. Create the `prompt_speech_token`, `prompt_speech_feat` and `embedding` directories under `grpo/data` before running inference. Use a unique utterance ID for each prompt. The three arrays are saved by ID, even when several records use the same audio file.
 
-Run [grpo/prepare_data.py](grpo/prepare_data.py) to exports JSONL files as [grpo/data/sample.jsonl](grpo/data/sample.jsonl).
+After exporting features for `--data example_zh`, run the following from the repository root with the same input manifest.
 
-The configuration file [grpo/data/sample.yaml](grpo/data/sample.yaml) pecifies the JSONL files to be used as training input.
+```bash
+python -m grpo.prepare_data --prompts examples/example_zh.jsonl --feature-root grpo/data --output-dir grpo/data/prepared
+```
+
+This pairs prompts with `grpo/data/sample_syn_text.txt` and writes up to 1,000 records per file, starting with `grpo/data/prepared/0.jsonl`. Set `pretrain_pattens` in [sample.yaml](data/sample.yaml) to the generated JSONL paths. Use a fresh output directory for each run to avoid picking up old shards.
 
 ## Reward Server
 Select the required reward functions in [grpo/reward_server.py](grpo/reward_server.py).
