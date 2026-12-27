@@ -22,6 +22,23 @@ class DynamicBatchTest(unittest.TestCase):
         pipe = BucketizerPipe(["long"], len, batch_size=2)
         self.assertEqual(list(pipe), [["long"]])
 
+    def test_train_loader_expands_single_and_one_shot_patterns(self):
+        from grpo.loaders import loader_lm_rl
+
+        with tempfile.TemporaryDirectory() as tmp:
+            for name in ("a", "b"):
+                sample = {"prompt_speech": "demo.wav", "syn_text": name}
+                (Path(tmp) / f"{name}.jsonl").write_text(json.dumps(sample) + "\n", encoding="utf-8")
+            pattern = str(Path(tmp) / "*.jsonl")
+            for patterns in (pattern, [pattern], iter([pattern])):
+                with self.subTest(pattern_type=type(patterns).__name__):
+                    loader = loader_lm_rl.get_train_loader(
+                        patterns, worker=0, use_bucket=False, batch_size=1, mode="SFT"
+                    )
+                    loader.dataset.max_epoch = 1
+                    loader.collate_fn = list
+                    self.assertCountEqual([batch[0]["syn_text"] for batch in loader], ["a", "b"])
+
     def test_train_loader_accepts_prebatched_samples(self):
         from grpo.loaders import loader_lm_rl
 

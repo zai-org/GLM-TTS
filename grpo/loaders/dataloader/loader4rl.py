@@ -166,7 +166,7 @@ class Loader(IterableDataset):
 
         json_files = []
         if isinstance(meta_pattern, str):
-            meta_pattern = []
+            meta_pattern = [meta_pattern]
         for e in meta_pattern:
             _files = sorted(glob.glob(e))
             assert len(_files) > 0, e
