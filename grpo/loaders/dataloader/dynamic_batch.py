@@ -73,7 +73,7 @@ class BucketizerPipe(IterableDataset):
         # batch_lengths = 0
 
         if self.buffer_size == 0:  # 不buffer, 直接bucket (buffer只是为了shuffle)
-            _cnt, N = 0, 10
+            _cnt = 0
             tic = time.perf_counter()
             for sample in self.datapipe:
                 bucket.append(sample)
@@ -83,7 +83,10 @@ class BucketizerPipe(IterableDataset):
                     for _batch in self.bucket2batches(bucket, batch):
                         yield _batch
                         _cnt += 1
-                    logging.debug(f"BucketizerPipe-{self.datapipe.datapipe.meta_gen.worker_id}: sec/batch {_dur} / {_cnt} = {_dur/_cnt}")
+                    if _cnt:
+                        meta = getattr(self.datapipe.datapipe, "meta_gen", None)
+                        logging.debug("BucketizerPipe-%s: sec/batch %s / %s = %s",
+                                      getattr(meta, "worker_id", None), _dur, _cnt, _dur / _cnt)
                     tic = time.perf_counter()
                     _cnt = 0
 
@@ -115,7 +118,6 @@ class BucketizerPipe(IterableDataset):
 
             if batch:  # batch size过大, 装下了所有bucket
                 yield batch
-                batch.clear()
 
     def buffer2batches(self, buffer, bucket, batch):
         random.shuffle(buffer)
@@ -142,9 +144,9 @@ class BucketizerPipe(IterableDataset):
                 max_lengths = length
             # 把当前sample放入batch后的token总数
             batch_lengths = max_lengths * (len(batch) + 1)
-            if batch_lengths > self.batch_size:
-                yield batch
-                # batch = []
+            if batch and batch_lengths > self.batch_size:
+                # The next bucket reuses the accumulator, not the batch already handed out.
+                yield batch.copy()
                 batch.clear()
                 max_lengths = length
             batch.append(token)

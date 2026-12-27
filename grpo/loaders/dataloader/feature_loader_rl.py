@@ -44,7 +44,6 @@ class FeatureLoader:
         - self.n_max_spkr
         """
         self.feature_keys = feature_keys
-        self.tar_mgr = TarManager(max_tar_stream)
         self.target_sr=target_sr
         self.resample_buffer = dict()
 

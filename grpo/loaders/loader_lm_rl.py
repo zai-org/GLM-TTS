@@ -11,7 +11,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import glob
 import pdb
 import io
 import time
@@ -341,19 +340,8 @@ def get_train_loader(patterns, worker=1, max_token_in_batch=13000,
         features.append('emotion') 
     FL = FeatureLoader(features, target_sr=sample_rate)
 
-    all_jsons = []
-    for pat in patterns:
-        # print(pat, len(pat))
-        file_list = glob.glob(pat)
-        assert len(file_list) > 0, "error: pattern no file:" + pat
-        all_jsons += file_list
-
-    print("all jsons:", len(all_jsons))
-
-    pipe = Loader(
-        patterns,
-        FL,
-    )
+    pipe = Loader(patterns, FL)
+    print("all jsons:", len(pipe.meta_gen.all_json_files))
 
     if mode == "LORA" or mode == "SFT" or not use_prompt:
         collate_fn = partial(collate_fn_sft, codec_token_name=token_name, tknr_fn=tknr_fn, text_frontend=text_frontend, embedding=sft_embedding)
@@ -379,7 +367,7 @@ def get_train_loader(patterns, worker=1, max_token_in_batch=13000,
                     collate_fn=collate_fn,
                     prefetch_factor=None if worker == 0 else prefetch_factor,
                     worker_init_fn=worker_init_fn,
-                    drop_last=True
+                    drop_last=not use_bucket
                     )
 
     return dl
